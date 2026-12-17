@@ -29,6 +29,7 @@ interface PsycheState {
   startInstrument: (instrumentId: string) => void;
   recordResponse: (response: ItemResponse) => void;
   advanceItem: () => void;
+  jumpToItem: (index: number) => void;
   goBackItem: () => void;
   completeInstrument: (result: InstrumentResult) => void;
   setActiveInstrument: (id: string | null) => void;
@@ -288,6 +289,11 @@ export const usePsycheStore = create<PsycheState>()(
       advanceItem: () =>
         set((state) => ({
           currentItemIndex: state.currentItemIndex + 1,
+        })),
+
+      jumpToItem: (index) =>
+        set(() => ({
+          currentItemIndex: Math.max(0, Math.floor(index)),
         })),
 
       goBackItem: () =>

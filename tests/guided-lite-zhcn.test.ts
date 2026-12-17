@@ -3,7 +3,8 @@ import "../src/instruments/init-lite";
 import { GUIDED_LITE_ORDER, computeGuidedProgress } from "../src/instruments/guidedLite";
 import { getInstrument } from "../src/instruments/registry";
 import { tInst, tItem } from "../src/i18n";
-import { submitAssessmentToWorker, type SubmissionMetaState } from "../src/lib/submission";
+import { resolveIntakeSubmitUrl, submitAssessmentToWorker, type SubmissionMetaState } from "../src/lib/submission";
+import { usePsycheStore } from "../src/state/store";
 import type { InstrumentResult, InstrumentSession } from "../src/instruments/types";
 
 describe("Simplified Chinese Guided Lite-14 battery", () => {
@@ -110,5 +111,15 @@ describe("Simplified Chinese Guided Lite-14 battery", () => {
     expect(posted.submissionMeta.consentAccepted).toBe(true);
     expect(posted.submissionMeta.locale).toBe("zh-CN");
     expect(posted.selectedTier).toBe("lite");
+  });
+
+  it("uses same-origin /submit on workers.dev and jumps item index without looping", () => {
+    expect(resolveIntakeSubmitUrl("survey-zh.aionios1121.workers.dev")).toBe("/submit");
+    expect(resolveIntakeSubmitUrl("anzhiyu111111111.github.io")).toBe("https://psyche-intake.aionios1121.workers.dev/submit");
+
+    usePsycheStore.getState().jumpToItem(15);
+    expect(usePsycheStore.getState().currentItemIndex).toBe(15);
+    usePsycheStore.getState().jumpToItem(-3);
+    expect(usePsycheStore.getState().currentItemIndex).toBe(0);
   });
 });

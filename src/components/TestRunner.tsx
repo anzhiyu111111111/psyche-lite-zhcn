@@ -33,6 +33,7 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
   const sessions = usePsycheStore((s) => s.sessions);
   const recordResponse = usePsycheStore((s) => s.recordResponse);
   const advanceItem = usePsycheStore((s) => s.advanceItem);
+  const jumpToItem = usePsycheStore((s) => s.jumpToItem);
   const goBackItem = usePsycheStore((s) => s.goBackItem);
   const completeInstrument = usePsycheStore((s) => s.completeInstrument);
   const setActiveInstrument = usePsycheStore((s) => s.setActiveInstrument);
@@ -53,6 +54,7 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
   const [textValue, setTextValue] = useState("");
   const [numericValue, setNumericValue] = useState("");
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingAdvanceItemRef = useRef<string | null>(null);
   const resumedInstRef = useRef<string | null>(null);
 
   // Resume automatically at the first unanswered item when re-entering an in-progress part
@@ -64,11 +66,15 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
       const answeredIds = new Set(session.responses.map((r) => r.itemId));
       const firstUnanswered = instrument.items.findIndex((it) => !answeredIds.has(it.id));
       const targetIdx = firstUnanswered === -1 ? instrument.itemCount : firstUnanswered;
-      for (let i = 0; i < targetIdx; i++) {
-        advanceItem();
+      if (targetIdx > 0) {
+        jumpToItem(targetIdx);
       }
     }
-  }, [activeId, instrument, session, currentIndex, advanceItem]);
+  }, [activeId, instrument, session, currentIndex, jumpToItem]);
+
+  useEffect(() => {
+    pendingAdvanceItemRef.current = null;
+  }, [currentItem?.id]);
 
   useEffect(() => {
     return () => {
@@ -91,37 +97,39 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
     }
   }, [existingResponse, currentIndex]);
 
-  const scheduleAdvance = useCallback(() => {
+  const scheduleAdvance = useCallback((itemId: string) => {
+    pendingAdvanceItemRef.current = itemId;
     if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
     advanceTimerRef.current = setTimeout(() => {
+      pendingAdvanceItemRef.current = null;
       if (currentIndex < totalItems) {
         advanceItem();
       }
-    }, 180);
+    }, 45);
   }, [currentIndex, totalItems, advanceItem]);
 
   const handleLikertResponse = useCallback(
     (value: number) => {
-      if (!currentItem) return;
+      if (!currentItem || pendingAdvanceItemRef.current === currentItem.id) return;
       recordResponse({
         itemId: currentItem.id,
         value,
         timestamp: Date.now(),
       });
-      scheduleAdvance();
+      scheduleAdvance(currentItem.id);
     },
     [currentItem, recordResponse, scheduleAdvance]
   );
 
   const handleBinaryResponse = useCallback(
     (value: number) => {
-      if (!currentItem) return;
+      if (!currentItem || pendingAdvanceItemRef.current === currentItem.id) return;
       recordResponse({
         itemId: currentItem.id,
         value,
         timestamp: Date.now(),
       });
-      scheduleAdvance();
+      scheduleAdvance(currentItem.id);
     },
     [currentItem, recordResponse, scheduleAdvance]
   );
@@ -405,6 +413,7 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
 
         {currentItem.response.type === "likert" && (
           <LikertScale
+            itemKey={currentItem.id}
             min={currentItem.response.min}
             max={currentItem.response.max}
             labels={currentItem.response.labels.map((l) => tLabel(l, lang))}
@@ -421,7 +430,8 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
               const displayLabel = tLabel(label, lang);
               return (
                 <button
-                  key={`${idx}-${label}`}
+                  key={`${currentItem.id}-${idx}-${label}`}
+                  type="button"
                   onClick={() => handleBinaryResponse(btnValue)}
                   style={{
                     padding: "0.9rem 2rem",
@@ -433,7 +443,9 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
                     fontSize: "1.05rem",
                     fontWeight: isSelected ? 600 : 400,
                     minWidth: "130px",
-                    transition: "all 0.15s",
+                    touchAction: "manipulation",
+                    WebkitTapHighlightColor: "transparent",
+                    userSelect: "none",
                   }}
                 >
                   <div>{displayLabel}</div>

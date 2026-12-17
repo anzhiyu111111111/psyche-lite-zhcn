@@ -26,11 +26,14 @@ export function ProgressBar({ current, total, label }: ProgressBarProps) {
         >
           <div
             style={{
-              width: `${pct}%`,
+              width: "100%",
               height: "100%",
               background: "#2563eb",
               borderRadius: "4px",
-              transition: "width 0.3s ease",
+              transform: `scaleX(${pct / 100})`,
+              transformOrigin: "left center",
+              transition: "transform 0.12s ease-out",
+              willChange: "transform",
             }}
           />
         </div>

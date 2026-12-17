@@ -1,4 +1,5 @@
 interface LikertScaleProps {
+  itemKey?: string;
   min: number;
   max: number;
   labels: string[];
@@ -7,7 +8,7 @@ interface LikertScaleProps {
 }
 
 // Keyboard shortcuts are handled by TestRunner to avoid duplicate listeners.
-export function LikertScale({ min, max, labels, value, onChange }: LikertScaleProps) {
+export function LikertScale({ itemKey, min, max, labels, value, onChange }: LikertScaleProps) {
   const options = Array.from({ length: max - min + 1 }, (_, i) => min + i);
 
   return (
@@ -18,7 +19,7 @@ export function LikertScale({ min, max, labels, value, onChange }: LikertScalePr
 
         return (
           <button
-            key={opt}
+            key={`${itemKey ?? "opt"}-${opt}`}
             type="button"
             onClick={() => onChange(opt)}
             style={{
@@ -33,7 +34,9 @@ export function LikertScale({ min, max, labels, value, onChange }: LikertScalePr
               flex: "1 1 92px",
               maxWidth: "145px",
               minHeight: "64px",
-              transition: "all 0.15s",
+              touchAction: "manipulation",
+              WebkitTapHighlightColor: "transparent",
+              userSelect: "none",
             }}
           >
             <div style={{ fontSize: "1.125rem", fontWeight: 700 }}>{opt}</div>

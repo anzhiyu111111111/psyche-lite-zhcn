@@ -1,5 +1,20 @@
-export const INTAKE_SUBMIT_URL =
-  import.meta.env.VITE_INTAKE_URL || "https://psyche-intake.aionios1121.workers.dev/submit";
+export function resolveIntakeSubmitUrl(hostname?: string): string {
+  if (import.meta.env.VITE_INTAKE_URL) {
+    return import.meta.env.VITE_INTAKE_URL;
+  }
+  const host =
+    typeof hostname === "string"
+      ? hostname
+      : typeof window !== "undefined"
+        ? window.location.hostname
+        : "";
+  if (host.endsWith(".workers.dev")) {
+    return "/submit";
+  }
+  return "https://psyche-intake.aionios1121.workers.dev/submit";
+}
+
+export const INTAKE_SUBMIT_URL = resolveIntakeSubmitUrl();
 
 const META_STORAGE_KEY = "psyche_lite_zhcn_submission_meta_v1";
 
