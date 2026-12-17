@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Psyche Data Recovery</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 2rem auto; padding: 1rem; }
+    pre { background: #f3f4f6; padding: 1rem; border-radius: 0.5rem; overflow: auto; max-height: 300px; font-size: 0.8rem; }
+    button { padding: 0.75rem 1.5rem; background: #2563eb; color: #fff; border: none; border-radius: 0.5rem; cursor: pointer; font-size: 1rem; margin: 0.5rem 0.5rem 0.5rem 0; }
+    button:hover { background: #1d4ed8; }
+    .success { color: #059669; font-weight: 600; }
+    .error { color: #dc2626; font-weight: 600; }
+    .info { color: #6b7280; font-size: 0.875rem; }
+  </style>
+</head>
+<body>
+  <h1>Psyche Data Recovery</h1>
+  <p class="info">This page reads saved test data from this port's localStorage.</p>
+  <div id="status"></div>
+  <div id="actions" style="display:none">
+    <button id="download-data" type="button">Download Data</button>
+    <button id="copy-data" type="button">Copy to Clipboard</button>
+  </div>
+  <pre id="preview"></pre>
+  <script src="/recover.js" defer></script>
+</body>
+</html>
