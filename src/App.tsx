@@ -2,11 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { usePsycheStore } from "./state/store";
 import { getInstrument } from "./instruments/registry";
 import { TestRunner } from "./components/TestRunner";
-import { ResultsViewer } from "./components/ResultsViewer";
 import { GUIDED_LITE_ORDER, computeGuidedProgress } from "./instruments/guidedLite";
 import type { InstrumentResult } from "./instruments/types";
-import { tInst, useLang } from "./i18n";
-import { LangSwitcher } from "./i18n/LangSwitcher";
+import { setLang, useLang } from "./i18n";
 import {
   loadSubmissionMeta,
   saveSubmissionMeta,
@@ -45,7 +43,13 @@ export default function App() {
 
   const autoSubmittedRef = useRef(false);
 
-  // Ensure tier metadata records "lite" cleanly
+  // Force Simplified Chinese mode cleanly and record lite tier
+  useEffect(() => {
+    if (lang !== "zh") {
+      setLang("zh");
+    }
+  }, [lang]);
+
   useEffect(() => {
     if (selectedTier !== "lite") {
       setTier("lite");
@@ -60,7 +64,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `psyche-lite-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `questionnaire-result-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -83,7 +87,7 @@ export default function App() {
     }
   };
 
-  // Auto-submit once when all 14 modules are completed and consent is given
+  // Auto-submit once when all 14 parts are completed and consent is given
   useEffect(() => {
     if (
       progress.allCompleted &&
@@ -158,15 +162,13 @@ export default function App() {
     </div>
   );
 
-  // Active TestRunner screen (Guided Sequential Flow)
+  // Active TestRunner screen (Blind / Neutral labels — zero test names or constructs)
   if (activeId) {
     const modIdx = Math.max(0, GUIDED_LITE_ORDER.indexOf(activeId));
     const remainingIds = GUIDED_LITE_ORDER.slice(modIdx + 1).filter((id) => !results[id]);
     const nextId = remainingIds[0] ?? GUIDED_LITE_ORDER.find((id) => id !== activeId && !results[id]);
-    const nextInst = nextId ? getInstrument(nextId)?.instrument : undefined;
 
     const handleScoredAdvance = (_result: InstrumentResult) => {
-      // Wait for store state update, then advance cleanly
       const updatedResults = usePsycheStore.getState().results;
       const afterIds = GUIDED_LITE_ORDER.filter((id) => !updatedResults[id]);
       if (afterIds.length > 0) {
@@ -187,7 +189,6 @@ export default function App() {
             overallAnswered: progress.answeredItems,
             overallTotal: progress.totalItems,
             isLastModule: !nextId,
-            nextModuleName: nextInst ? tInst(nextInst, lang).shortName : undefined,
             onScoredAdvance: handleScoredAdvance,
             onShowOverview: () => {
               setActiveInstrument(null);
@@ -199,7 +200,7 @@ export default function App() {
     );
   }
 
-  // Screen 1: Welcome & Explicit Consent
+  // Screen 1: Welcome & Explicit Consent (Zero test names, zero construct explanations)
   if (screen === "welcome") {
     const hasProgress = progress.answeredItems > 0;
     return (
@@ -214,18 +215,15 @@ export default function App() {
             boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
           }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>
-            <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#2563eb", letterSpacing: "0.04em" }}>
-              PSYCHE · 全维度心理评估（简体中文精简版）
-            </span>
-            <LangSwitcher />
+          <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "#2563eb", letterSpacing: "0.04em", marginBottom: "0.5rem" }}>
+            问卷调查 · 共 {progress.totalModules} 部分（{progress.totalItems} 题）
           </div>
 
           <h1 style={{ margin: "0 0 0.5rem", fontSize: "1.5rem", color: "#0f172a" }}>
-            深度性格、依恋与认知评估
+            综合偏好与思维习惯问卷
           </h1>
           <p style={{ margin: "0 0 1.25rem", color: "#475569", fontSize: "0.95rem", lineHeight: 1.65 }}>
-            本测评整合了 <strong>14 项心理学标准化量表（共 {progress.totalItems} 题，约 20–25 分钟）</strong>，涵盖五大性格、亲密依恋风格、共情能力、认知思维偏好、情绪状态及开放反思问答。系统会自动保存每道题进度，中途离开或切出微信后再回来可无缝继续。
+            本问卷共包含 <strong>{progress.totalModules} 个连续部分（合计 {progress.totalItems} 题，约需 20–25 分钟）</strong>。所有题目均无“标准答案”或好坏之分，请根据平时最真实的想法与习惯凭直觉作答即可。系统会自动在当前浏览器保存进度，中途离开后再打开可继续填写。
           </p>
 
           <div
@@ -241,25 +239,24 @@ export default function App() {
             }}
           >
             <div style={{ fontWeight: 700, color: "#0f172a", marginBottom: "0.35rem" }}>
-              授权说明与作答提示
+              提交说明与作答提示
             </div>
             <ul style={{ margin: 0, paddingLeft: "1.2rem" }}>
-              <li>您的作答与评分实时保存在本地浏览器中。</li>
-              <li><strong>结果提交方式</strong>：全部 {progress.totalModules} 部分完成并确认后，系统将通过加密 HTTPS 通道自动将完整测评结果发送给本次邀请您测试的发起人，<strong>您无需手动下载或回传文件</strong>。</li>
-              <li>提交完成后，页面也会立即为您展示个人维度图表总结；量表结果仅作自我探索与性格了解参考，不构成医疗或心理诊断。</li>
-              <li>没有“标准答案”或好坏之分，按平时最真实的反应直觉作答即可。</li>
+              <li>您的作答进度实时保存在本地浏览器中。</li>
+              <li>全部 {progress.totalModules} 部分完成并确认后，系统将通过加密 HTTPS 通道自动将完整作答结果发送给本次邀请您填写的发起人，<strong>您无需手动下载或回传文件</strong>。</li>
+              <li>本问卷仅用于日常交流与了解，不构成任何医疗或专业诊断。</li>
             </ul>
           </div>
 
           <div style={{ marginBottom: "1.1rem" }}>
             <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#1e293b", marginBottom: "0.4rem" }}>
-              您的称呼或代号（选填，方便区分记录）
+              您的称呼或代号（选填）
             </label>
             <input
               type="text"
               value={meta.respondentLabel}
               maxLength={40}
-              placeholder="例如：你的昵称（留空则记为匿名）"
+              placeholder="可填写您的昵称，留空则记为匿名"
               onChange={(e) => {
                 const updated = { ...meta, respondentLabel: e.target.value };
                 setMeta(updated);
@@ -294,7 +291,7 @@ export default function App() {
               style={{ marginTop: "0.2rem", width: 18, height: 18, accentColor: "#2563eb" }}
             />
             <span>
-              我已阅读上述说明，知晓并同意在全部完成提交后，将测评结果自动传送给本次测评邀请人。
+              我已阅读上述说明，知晓并同意在全部完成提交后，将作答结果自动发送给本次问卷邀请人。
             </span>
           </label>
 
@@ -315,45 +312,42 @@ export default function App() {
           >
             {hasProgress
               ? `继续上次进度（已完成 ${progress.answeredItems} / ${progress.totalItems} 题）`
-              : `同意并开始测评（共 ${progress.totalModules} 部分 · ${progress.totalItems} 题）`}
+              : `同意并开始填写（共 ${progress.totalModules} 部分 · ${progress.totalItems} 题）`}
           </button>
         </div>
       </div>
     );
   }
 
-  // Screen 3: Summary & Auto-Submit Result Screen
+  // Screen 3: Completion & Receipt Screen (No scale names, no effects revealed)
   if (screen === "summary" || progress.allCompleted) {
     return (
-      <div style={{ maxWidth: 820, margin: "0 auto", padding: "1.5rem 1rem 3rem" }}>
+      <div style={{ maxWidth: 680, margin: "0 auto", padding: "1.5rem 1rem 3rem" }}>
         {storageBanner}
         <div
           style={{
             background: "#ffffff",
             border: "1px solid #e2e8f0",
             borderRadius: "1rem",
-            padding: "1.5rem",
-            marginBottom: "1.5rem",
+            padding: "1.75rem 1.5rem",
+            boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginBottom: "1rem" }}>
-            <h1 style={{ margin: 0, fontSize: "1.4rem" }}>测评完成与结果总览</h1>
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-              <button onClick={() => setScreen("overview")} style={btnSecondary}>查看各模块列表</button>
-              <button onClick={handleDownloadJson} style={btnSecondary}>下载 JSON 备份</button>
-            </div>
+            <h1 style={{ margin: 0, fontSize: "1.4rem", color: "#0f172a" }}>问卷完成</h1>
+            <button onClick={() => setScreen("overview")} style={btnSecondary}>查看填写进度</button>
           </div>
 
           {submitting && (
             <div style={{ padding: "1rem", borderRadius: "0.75rem", background: "#eff6ff", border: "1px solid #bfdbfe", color: "#1e40af", fontSize: "0.9rem" }}>
-              正在通过加密通道自动提交您的完整结果给邀请人，请稍候...
+              正在通过加密通道自动提交您的完整作答记录，请稍候...
             </div>
           )}
 
           {meta.submittedReceipt && !submitting && (
-            <div style={{ padding: "1rem 1.15rem", borderRadius: "0.75rem", background: "#f0fdf4", border: "1px solid #86efac", color: "#166534", fontSize: "0.9rem", lineHeight: 1.6 }}>
-              <strong>已完成并自动提交给邀请人！</strong><br />
-              对方可直接读取您的完整测评记录，<strong>您无需再手动发送或上传任何文件</strong>。<br />
+            <div style={{ padding: "1.1rem 1.25rem", borderRadius: "0.75rem", background: "#f0fdf4", border: "1px solid #86efac", color: "#166534", fontSize: "0.92rem", lineHeight: 1.7 }}>
+              <strong>感谢您的耐心填写！全部内容已完成并自动提交给邀请人。</strong><br />
+              系统已安全接收您的完整记录，<strong>您无需再手动保存或发送任何文件</strong>。<br />
               <span style={{ fontSize: "0.78rem", color: "#15803d" }}>
                 回执编号：{meta.submittedReceipt.submissionId.slice(0, 8)} · 提交时间：{new Date(meta.submittedReceipt.receivedAt).toLocaleString()}
               </span>
@@ -362,17 +356,17 @@ export default function App() {
 
           {submitError && !submitting && (
             <div style={{ padding: "1rem 1.15rem", borderRadius: "0.75rem", background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", fontSize: "0.9rem", lineHeight: 1.6 }}>
-              <strong>自动上传暂时未能成功：</strong>{submitError}
+              <strong>自动提交暂时未能成功：</strong>{submitError}
               <div style={{ marginTop: "0.75rem", display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
                 <button onClick={() => void triggerSubmit(meta)} style={btnPrimary}>点击重试自动提交</button>
-                <button onClick={handleDownloadJson} style={btnSecondary}>备用：下载 JSON 文件发送</button>
+                <button onClick={handleDownloadJson} style={btnSecondary}>备用：下载结果文件</button>
               </div>
             </div>
           )}
 
           {!progress.allCompleted && !meta.submittedReceipt && (
             <div style={{ marginTop: "1rem", padding: "0.85rem 1rem", borderRadius: "0.75rem", background: "#fffbeb", border: "1px solid #fde68a", color: "#92400e", fontSize: "0.85rem", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
-              <span>尚有 {progress.totalModules - progress.completedModules} 个模块未完成，完成后系统将自动提交给邀请人。</span>
+              <span>尚有 {progress.totalModules - progress.completedModules} 个部分未完成，全部完成后系统将自动提交。</span>
               {progress.nextIncompleteId && (
                 <button onClick={() => startInstrument(progress.nextIncompleteId!)} style={btnPrimary}>
                   继续未完成部分
@@ -380,58 +374,39 @@ export default function App() {
               )}
             </div>
           )}
-        </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>
-          {GUIDED_LITE_ORDER.map((id) =>
-            results[id] ? (
-              <div
-                key={id}
-                style={{
-                  background: "#ffffff",
-                  border: "1px solid #e2e8f0",
-                  borderRadius: "0.875rem",
-                  padding: "1.25rem",
-                }}
-              >
-                <ResultsViewer result={results[id]!} />
-              </div>
-            ) : null
-          )}
-        </div>
-
-        <div style={{ marginTop: "2rem", textAlign: "center" }}>
-          <button onClick={handleResetAll} style={{ ...btnSecondary, color: "#dc2626", borderColor: "#fecaca" }}>
-            清空本地数据并重新测试
-          </button>
+          <div style={{ marginTop: "1.5rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
+            <button onClick={handleDownloadJson} style={btnSecondary}>备用导出记录 (.json)</button>
+            <button onClick={handleResetAll} style={{ ...btnSecondary, color: "#dc2626", borderColor: "#fecaca" }}>
+              清空本地数据并重填
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
-  // Screen 2: Guided Module Overview (when paused / inspecting progress)
+  // Screen 2: Blinded Progress Overview (shows only Part 1..14, zero test names/effects)
   return (
-    <div style={{ maxWidth: 760, margin: "0 auto", padding: "1.5rem 1rem 3rem" }}>
+    <div style={{ maxWidth: 720, margin: "0 auto", padding: "1.5rem 1rem 3rem" }}>
       {storageBanner}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginBottom: "1rem" }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: "1.35rem" }}>测评进度总览</h1>
+          <h1 style={{ margin: 0, fontSize: "1.35rem" }}>问卷进度总览</h1>
           <p style={{ margin: "0.25rem 0 0", fontSize: "0.85rem", color: "#64748b" }}>
-            已完成 {progress.completedModules} / {progress.totalModules} 个模块（{progress.answeredItems} / {progress.totalItems} 题）
+            已完成 {progress.completedModules} / {progress.totalModules} 部分（{progress.answeredItems} / {progress.totalItems} 题）
           </p>
         </div>
         <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
-          <LangSwitcher />
           {progress.nextIncompleteId ? (
             <button onClick={() => startInstrument(progress.nextIncompleteId!)} style={btnPrimary}>
-              继续连贯作答
+              继续作答
             </button>
           ) : (
             <button onClick={() => setScreen("summary")} style={btnPrimary}>
-              查看结果与提交状态
+              查看提交状态
             </button>
           )}
-          <button onClick={handleDownloadJson} style={btnSecondary}>导出 JSON</button>
         </div>
       </div>
 
@@ -443,14 +418,13 @@ export default function App() {
           const done = Boolean(results[id]);
           const sess = sessions[id];
           const answered = sess?.responses.length ?? 0;
-          const instText = tInst(inst, lang);
 
           return (
             <div
               key={id}
               style={{
                 background: "#ffffff",
-                padding: "0.9rem 1.1rem",
+                padding: "0.85rem 1.1rem",
                 border: "1px solid #e2e8f0",
                 borderRadius: "0.75rem",
                 borderLeft: `4px solid ${done ? "#10b981" : answered > 0 ? "#f59e0b" : "#cbd5e1"}`,
@@ -463,7 +437,7 @@ export default function App() {
             >
               <div>
                 <div style={{ fontWeight: 600, color: "#0f172a" }}>
-                  {idx + 1}. {instText.name}
+                  第 {idx + 1} 部分
                   <span style={{ marginLeft: "0.5rem", fontSize: "0.78rem", color: "#64748b", fontWeight: 400 }}>
                     ({inst.itemCount} 题)
                   </span>
@@ -473,7 +447,7 @@ export default function App() {
                 </div>
               </div>
               {done ? (
-                <button onClick={() => resetInstrument(id)} style={btnSecondary}>重测本项</button>
+                <button onClick={() => resetInstrument(id)} style={btnSecondary}>重填本部分</button>
               ) : (
                 <button onClick={() => startInstrument(id)} style={btnPrimary}>
                   {answered > 0 ? "继续" : "开始"}
@@ -485,9 +459,9 @@ export default function App() {
       </div>
 
       <div style={{ marginTop: "1.5rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
-        <button onClick={() => setScreen("welcome")} style={btnLink}>← 查看授权说明</button>
+        <button onClick={() => setScreen("welcome")} style={btnLink}>← 查看填写说明</button>
         <button onClick={handleResetAll} style={{ ...btnSecondary, color: "#dc2626", borderColor: "#fecaca" }}>
-          清空全部作答进度
+          清空全部进度
         </button>
       </div>
     </div>

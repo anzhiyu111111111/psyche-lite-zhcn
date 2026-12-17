@@ -8,11 +8,9 @@ import {
   countCjkAwareWords,
   tInst,
   tItem,
-  tItemEnSub,
   tLabel,
   useLang,
 } from "../i18n";
-import { LangSwitcher } from "../i18n/LangSwitcher";
 
 export interface GuidedRunnerMeta {
   moduleIndex: number;
@@ -20,7 +18,6 @@ export interface GuidedRunnerMeta {
   overallAnswered: number;
   overallTotal: number;
   isLastModule: boolean;
-  nextModuleName?: string;
   onScoredAdvance: (result: InstrumentResult) => void;
   onShowOverview: () => void;
 }
@@ -58,7 +55,7 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resumedInstRef = useRef<string | null>(null);
 
-  // Resume automatically at the first unanswered item when re-entering an in-progress module
+  // Resume automatically at the first unanswered item when re-entering an in-progress part
   useEffect(() => {
     if (!instrument || !activeId || !session) return;
     if (resumedInstRef.current === activeId) return;
@@ -205,6 +202,10 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
     return null;
   }
 
+  const sectionLabel = guidedMeta
+    ? `第 ${guidedMeta.moduleIndex + 1} 部分`
+    : tInst(instrument, lang).shortName;
+
   const handleFinishModule = () => {
     if (!scoreFn) return;
     const result = scoreFn(instrument, session);
@@ -214,10 +215,9 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
     }
   };
 
-  // Module completed
+  // Part completed transition screen (neutral, zero test names)
   if (currentIndex >= totalItems) {
     const allAnswered = answeredCount >= totalItems;
-    const instText = tInst(instrument, lang);
 
     return (
       <div style={{ maxWidth: 640, margin: "0 auto", padding: "1.5rem 1rem", textAlign: "center" }}>
@@ -226,7 +226,7 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
             <ProgressBar
               current={guidedMeta.overallAnswered}
               total={guidedMeta.overallTotal}
-              label={`总体进度：已完成 ${guidedMeta.moduleIndex + 1} / ${guidedMeta.moduleCount} 个模块`}
+              label={`总体进度：已完成 ${guidedMeta.moduleIndex + 1} / ${guidedMeta.moduleCount} 部分`}
             />
           </div>
         )}
@@ -238,14 +238,12 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
             padding: "2rem 1.5rem",
           }}
         >
-          <h2 style={{ marginTop: 0 }}>{instText.name}</h2>
+          <h2 style={{ marginTop: 0 }}>{sectionLabel}</h2>
           <ProgressBar current={answeredCount} total={totalItems} />
           {allAnswered ? (
             <>
               <p style={{ color: "#334155", margin: "1rem 0 1.5rem" }}>
-                {lang === "en"
-                  ? `All ${totalItems} items completed!`
-                  : `本模块全部 ${totalItems} 题已完成作答！`}
+                {`本部分全部 ${totalItems} 题已完成作答！`}
               </p>
               <button
                 onClick={handleFinishModule}
@@ -259,23 +257,19 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
                   fontWeight: 600,
                   cursor: "pointer",
                   width: "100%",
-                  maxWidth: "340px",
+                  maxWidth: "320px",
                 }}
               >
                 {guidedMeta
                   ? guidedMeta.isLastModule
-                    ? "完成全部测评并提交结果"
-                    : `确认进入下一部分${guidedMeta.nextModuleName ? `：${guidedMeta.nextModuleName}` : ""}`
-                  : lang === "en"
-                    ? "Calculate Scores"
-                    : "计算量表分数"}
+                    ? "完成全部问卷并提交"
+                    : `继续第 ${guidedMeta.moduleIndex + 2} 部分`
+                  : "确认完成"}
               </button>
             </>
           ) : (
             <p style={{ color: "#b45309" }}>
-              {lang === "en"
-                ? `${answeredCount} of ${totalItems} answered. Go back to complete remaining items.`
-                : `本模块已作答 ${answeredCount} / ${totalItems} 题，请返回补齐剩余题目。`}
+              {`本部分已作答 ${answeredCount} / ${totalItems} 题，请返回补齐剩余题目。`}
             </p>
           )}
           <div style={{ marginTop: "1rem", display: "flex", justifyContent: "center", gap: "1rem", flexWrap: "wrap" }}>
@@ -303,7 +297,7 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
                 fontSize: "0.875rem",
               }}
             >
-              {guidedMeta ? "查看所有模块进度" : "返回首页"}
+              {guidedMeta ? "查看填写进度" : "返回列表"}
             </button>
           </div>
         </div>
@@ -313,43 +307,25 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
 
   if (!currentItem) return null;
 
-  const instText = tInst(instrument, lang);
   const displayItemText = tItem(currentItem.text, lang);
-  const subItemText = tItemEnSub(currentItem.text, lang);
 
   const instructionText =
-    lang === "en"
-      ? (currentItem.response.type === "likert"
-          ? "How accurately does this describe you?"
-          : currentItem.response.type === "binary"
-            ? "Is this true or false for you?"
-            : currentItem.response.type === "numeric"
-              ? "Enter your answer:"
-              : "Write your response:")
-      : currentItem.response.type === "likert"
-        ? "这项描述有多符合您的真实情况？"
-        : currentItem.response.type === "binary"
-          ? "这项描述对您来说是否正确？"
-          : currentItem.response.type === "numeric"
-            ? "请输入您的数字答案："
-            : "请自由写出您的真实想法：";
+    currentItem.response.type === "likert"
+      ? "这项描述有多符合您的真实情况？"
+      : currentItem.response.type === "binary"
+        ? "这项描述对您来说是否符合？"
+        : currentItem.response.type === "numeric"
+          ? "请输入您的数字答案："
+          : "请自由写出您的真实想法：";
 
   const hintText =
-    lang === "en"
-      ? (currentItem.response.type === "likert"
-          ? `Press 1-${currentItem.response.max} or tap an option`
-          : currentItem.response.type === "binary"
-            ? "Press T/1 for True, F/2 for False"
-            : currentItem.response.type === "numeric"
-              ? "Type a number and press Enter"
-              : "Write freely, then click Next")
-      : currentItem.response.type === "likert"
-        ? `点击下方按钮或按数字键 ${currentItem.response.min}–${currentItem.response.max} 自动跳下一题`
-        : currentItem.response.type === "binary"
-          ? "点击选项（或按 T/1 选是、F/2 选否）"
-          : currentItem.response.type === "numeric"
-            ? "输入数字后点击“下一题”或按 Enter"
-            : "填写完成后点击“下一题”";
+    currentItem.response.type === "likert"
+      ? `点击下方按钮或按数字键 ${currentItem.response.min}–${currentItem.response.max} 自动跳下一题`
+      : currentItem.response.type === "binary"
+        ? "点击选项即可自动跳下一题"
+        : currentItem.response.type === "numeric"
+          ? "输入数字后点击“下一题”或按 Enter"
+          : "填写完成后点击“下一题”";
 
   return (
     <div style={{ maxWidth: 720, margin: "0 auto", padding: "1rem 1rem 2rem" }}>
@@ -371,7 +347,7 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
           }}
         >
           <span>
-            <strong>模块 {guidedMeta.moduleIndex + 1} / {guidedMeta.moduleCount}</strong> · 总体已完成 {guidedMeta.overallAnswered} / {guidedMeta.overallTotal} 题
+            <strong>第 {guidedMeta.moduleIndex + 1} / {guidedMeta.moduleCount} 部分</strong> · 总体已完成 {guidedMeta.overallAnswered} / {guidedMeta.overallTotal} 题
           </span>
           <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
             {Math.round((guidedMeta.overallAnswered / Math.max(1, guidedMeta.overallTotal)) * 100)}%
@@ -380,33 +356,26 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
       )}
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>
-        <h2 style={{ margin: 0, fontSize: "1.125rem" }}>{instText.shortName}</h2>
-        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-          <LangSwitcher />
-          <button
-            onClick={() => (guidedMeta ? guidedMeta.onShowOverview() : setActiveInstrument(null))}
-            style={{
-              padding: "0.35rem 0.7rem",
-              background: "#fff",
-              border: "1px solid #cbd5e1",
-              borderRadius: "0.375rem",
-              cursor: "pointer",
-              fontSize: "0.75rem",
-            }}
-          >
-            {guidedMeta ? "模块总览" : lang === "en" ? "Save & Exit" : "保存并离开"}
-          </button>
-        </div>
+        <h2 style={{ margin: 0, fontSize: "1.125rem" }}>{sectionLabel}</h2>
+        <button
+          onClick={() => (guidedMeta ? guidedMeta.onShowOverview() : setActiveInstrument(null))}
+          style={{
+            padding: "0.35rem 0.7rem",
+            background: "#fff",
+            border: "1px solid #cbd5e1",
+            borderRadius: "0.375rem",
+            cursor: "pointer",
+            fontSize: "0.75rem",
+          }}
+        >
+          {guidedMeta ? "进度总览" : "保存并离开"}
+        </button>
       </div>
 
       <ProgressBar
         current={answeredCount}
         total={totalItems}
-        label={
-          lang === "en"
-            ? `Question ${currentIndex + 1} of ${totalItems}`
-            : `本模块第 ${currentIndex + 1} / ${totalItems} 题`
-        }
+        label={`本部分第 ${currentIndex + 1} / ${totalItems} 题`}
       />
 
       <div
@@ -428,16 +397,11 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
             fontWeight: 600,
             lineHeight: 1.5,
             color: "#0f172a",
-            margin: subItemText ? "0.75rem 0 0.5rem" : "0.75rem 0 1.75rem",
+            margin: "0.75rem 0 1.75rem",
           }}
         >
           {displayItemText}
         </p>
-        {subItemText && (
-          <p style={{ fontSize: "0.9rem", color: "#64748b", margin: "0 0 1.5rem" }}>
-            {subItemText}
-          </p>
-        )}
 
         {currentItem.response.type === "likert" && (
           <LikertScale
@@ -501,7 +465,7 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
             />
             <br />
             <button onClick={handleTextSubmit} style={{ ...btnNext, marginTop: "1rem" }}>
-              {lang === "en" ? "Next" : "下一题"}
+              下一题
             </button>
           </div>
         )}
@@ -535,16 +499,14 @@ export function TestRunner({ guidedMeta }: TestRunnerProps) {
               }}
             >
               <span style={{ fontSize: "0.75rem", color: "#64748b" }}>
-                {lang === "en"
-                  ? `${textValue.trim().split(/\s+/).filter(Boolean).length} words`
-                  : `已写 ${countCjkAwareWords(textValue)} 字${
-                      currentItem.response.type === "text" && currentItem.response.minWords
-                        ? `（建议 ${currentItem.response.minWords} 字左右，简短真实亦可）`
-                        : ""
-                    }`}
+                {`已写 ${countCjkAwareWords(textValue)} 字${
+                  currentItem.response.type === "text" && currentItem.response.minWords
+                    ? `（建议 ${currentItem.response.minWords} 字左右，简短真实亦可）`
+                    : ""
+                }`}
               </span>
               <button onClick={handleTextSubmit} style={btnNext}>
-                {lang === "en" ? "Next" : "下一题"}
+                下一题
               </button>
             </div>
           </div>

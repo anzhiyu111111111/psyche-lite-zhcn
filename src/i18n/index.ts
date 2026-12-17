@@ -567,10 +567,8 @@ function syncDocumentMeta(lang: LangMode): void {
   document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
   document.title =
     lang === "en"
-      ? "Psyche — Psychometric Profiling"
-      : lang === "bilingual"
-        ? "Psyche — 心理计量侧写评估 (Psychometric Profiling)"
-        : "Psyche — 心理计量侧写评估";
+      ? "Comprehensive Questionnaire"
+      : "综合偏好与思维习惯问卷";
 }
 
 syncDocumentMeta(currentLang);
